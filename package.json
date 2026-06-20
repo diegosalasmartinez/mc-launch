@@ -23,7 +23,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
   },
   "build": {
-    "appId": "io.github.diegosalasmartinez.mclaunch",
+    "appId": "dev.diegosalas.mclaunch",
     "productName": "MC Launch",
     "artifactName": "MC-Launch-${version}.${ext}",
     "directories": {
