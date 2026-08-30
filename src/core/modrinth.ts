@@ -1,5 +1,6 @@
 import { getJson, postJson } from "../net/http.js";
 import { mapLimit } from "../net/pool.js";
+import { extractSemver, satisfies } from "./fabricMeta.js";
 import type {
   ModrinthFile,
   ModrinthProject,
@@ -37,6 +38,41 @@ export function primaryFile(version: ModrinthVersion): ModrinthFile | null {
   return version.files.find((f) => f.primary) ?? version.files[0] ?? null;
 }
 
+// All builds for this project + loader + game version (newest first).
+export async function getVersions(
+  idOrSlug: string,
+  gameVersion: string,
+  loader: string,
+): Promise<ModrinthVersion[]> {
+  const url =
+    `${API}/project/${encodeURIComponent(idOrSlug)}/version` +
+    `?loaders=${arrayParam([loader])}&game_versions=${arrayParam([gameVersion])}`;
+  return getJson<ModrinthVersion[]>(url);
+}
+
+export async function getVersionById(id: string): Promise<ModrinthVersion> {
+  return getJson<ModrinthVersion>(`${API}/version/${id}`);
+}
+
+// Newest build whose own version satisfies the Fabric predicate (e.g. Iris asks for sodium "0.6.x",
+// so among Sodium's 1.21.1 builds we pick 0.6.13, not the newer-but-incompatible 0.8.x). Prefers
+// releases; returns null when nothing matches (an unresolvable conflict).
+export async function pickVersionFor(
+  idOrSlug: string,
+  gameVersion: string,
+  loader: string,
+  predicate: string | string[],
+): Promise<ModrinthVersion | null> {
+  const versions = await getVersions(idOrSlug, gameVersion, loader);
+  const releases = versions.filter((v) => v.version_type === "release");
+  const pool = releases.length > 0 ? releases : versions;
+  for (const v of pool) {
+    const sem = extractSemver(v.version_number, gameVersion);
+    if (sem && satisfies(sem, predicate)) return v;
+  }
+  return null;
+}
+
 // given file hashes (sha512), return the version each file belongs to, keyed by
 // the input hash. Used to figure out which project an installed file is.
 export async function versionsByHash(
@@ -68,22 +104,50 @@ export async function latestVersionsByHash(
   );
 }
 
-// resolve only required deps (e.g. Fabric API). skip embedded (already bundled) and
-// optional/incompatible. a pinned version_id is fetched directly, otherwise we pick the
-// newest build matching the same game version + loader.
+export interface DepResolution {
+  versions: ModrinthVersion[];
+  // Required deps with no build compatible with the parent's declared range (e.g. an Iris that needs
+  // sodium 0.6.x when only 0.8.x exists) — the mod shouldn't be installed with these unmet.
+  conflicts: { project: string; predicate: string }[];
+}
+
+// Resolve required deps, honoring the version range the PARENT declares for each in its fabric.mod.json
+// (Modrinth's dependency list only carries a project id, not a range). A pinned version_id is fetched
+// directly; a dep the parent constrains is resolved to the newest build satisfying that range; an
+// unconstrained dep falls back to the newest compatible build. Embedded/optional deps are skipped.
 export async function resolveRequiredDeps(
   version: ModrinthVersion,
   gameVersion: string,
   loader: string,
-): Promise<ModrinthVersion[]> {
+  parentDepends: Record<string, string | string[]> = {},
+): Promise<DepResolution> {
   const required = version.dependencies.filter(
     (d) => d.dependency_type === "required" && d.project_id,
   );
-  const resolved = await mapLimit(required, DEP_CONCURRENCY, async (dep) => {
+  const versions: ModrinthVersion[] = [];
+  const conflicts: { project: string; predicate: string }[] = [];
+  await mapLimit(required, DEP_CONCURRENCY, async (dep) => {
     if (dep.version_id) {
-      return getJson<ModrinthVersion>(`${API}/version/${dep.version_id}`);
+      versions.push(await getVersionById(dep.version_id));
+      return;
     }
-    return getCompatibleVersion(dep.project_id as string, gameVersion, loader);
+    const project = await getProject(dep.project_id as string);
+    // The parent keys its ranges by fabric modid, which is the dependency's slug for the mods we ship.
+    const predicate = parentDepends[project.slug];
+    if (predicate == null) {
+      const v = await getCompatibleVersion(dep.project_id as string, gameVersion, loader);
+      if (v) versions.push(v);
+      return;
+    }
+    const chosen = await pickVersionFor(dep.project_id as string, gameVersion, loader, predicate);
+    if (chosen) {
+      versions.push(chosen);
+    } else {
+      conflicts.push({
+        project: project.slug,
+        predicate: Array.isArray(predicate) ? predicate.join(" || ") : predicate,
+      });
+    }
   });
-  return resolved.filter((v): v is ModrinthVersion => v !== null);
+  return { versions, conflicts };
 }

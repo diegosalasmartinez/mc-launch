@@ -24,6 +24,8 @@ export interface ModrinthDependency {
 export interface ModrinthVersion {
   id: string;
   project_id: string;
+  /** the mod's own version string, often embedding the game version (e.g. "mc1.21.1-0.6.13-fabric") */
+  version_number: string;
   /** "release" | "beta" | "alpha" */
   version_type: string;
   game_versions: string[];

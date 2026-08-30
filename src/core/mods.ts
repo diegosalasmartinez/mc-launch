@@ -2,6 +2,7 @@ import path from "node:path";
 import { access, readdir, rm } from "node:fs/promises";
 import type { GamePaths } from "../config/paths.js";
 import { downloadVerified, sha512OfFile } from "../net/download.js";
+import { readFabricMeta } from "./fabricMeta.js";
 import { mapLimit } from "../net/pool.js";
 import {
   getCompatibleVersion,
@@ -191,7 +192,7 @@ async function downloadPrimaryFiles(
   return entries.map((e) => e.file.filename);
 }
 
-// download a Fabric mod (plus its required deps, e.g. Fabric API) into mods/.
+// download a Fabric mod (plus its required deps, at versions the mod actually supports) into mods/.
 export async function installMod(
   paths: GamePaths,
   mcVersion: string,
@@ -202,12 +203,43 @@ export async function installMod(
   if (!version) {
     throw new Error(`"${slug}" has no Fabric build for Minecraft ${mcVersion}`);
   }
-  const deps = await resolveRequiredDeps(version, mcVersion, FABRIC_LOADER);
-  return downloadPrimaryFiles(
-    [version, ...deps],
-    paths.modsDir(mcVersion),
-    onProgress,
+  const modsDir = paths.modsDir(mcVersion);
+  const file = primaryFile(version);
+  if (!file) {
+    throw new Error(`"${slug}" has no downloadable file`);
+  }
+
+  // Download the mod first so we can read its real dependency ranges from fabric.mod.json — Modrinth's
+  // dependency list only gives a project id, so without this we'd grab the newest dep (e.g. Sodium
+  // 0.8.x) even when the mod needs an older line (Iris needs Sodium 0.6.x).
+  await removeStaleProjectFiles(
+    modsDir,
+    new Set([version.project_id]),
+    new Set([file.filename]),
   );
+  const jarPath = path.join(modsDir, file.filename);
+  await downloadVerified({
+    url: file.url,
+    dest: jarPath,
+    ...(file.hashes.sha1 ? { sha1: file.hashes.sha1 } : {}),
+  });
+
+  const meta = await readFabricMeta(jarPath);
+  const { versions: deps, conflicts } = await resolveRequiredDeps(
+    version,
+    mcVersion,
+    FABRIC_LOADER,
+    meta?.depends ?? {},
+  );
+  if (conflicts.length > 0) {
+    const detail = conflicts.map((c) => `${c.project} ${c.predicate}`).join(", ");
+    throw new Error(
+      `"${slug}" needs ${detail}, but no compatible build exists for Minecraft ${mcVersion}.`,
+    );
+  }
+
+  const depNames = await downloadPrimaryFiles(deps, modsDir, onProgress);
+  return [file.filename, ...depNames];
 }
 
 // shaders need Iris (which pulls the exact Sodium build it's compatible with via

@@ -1,6 +1,6 @@
 {
   "name": "mc-launch",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "description": "A vanilla Minecraft launcher that downloads the game and Java for you and gets you playing.",
   "author": "Diego",
