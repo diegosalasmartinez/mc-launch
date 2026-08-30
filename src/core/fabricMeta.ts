@@ -2,6 +2,7 @@ import yauzl from "yauzl";
 
 export interface FabricMeta {
   id: string;
+  version: string;
   depends: Record<string, string | string[]>;
   breaks: Record<string, string | string[]>;
 }
@@ -30,7 +31,12 @@ export function readFabricMeta(jarPath: string): Promise<FabricMeta | null> {
           stream.on("end", () => {
             try {
               const j = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-              finish({ id: j.id ?? "", depends: j.depends ?? {}, breaks: j.breaks ?? {} });
+              finish({
+                id: j.id ?? "",
+                version: j.version ?? "",
+                depends: j.depends ?? {},
+                breaks: j.breaks ?? {},
+              });
             } catch {
               finish(null);
             }
@@ -122,4 +128,22 @@ export function satisfies(version: string, predicate: string | string[] | undefi
       .split(/\s+/)
       .every((tok) => satisfiesToken(version, tok)),
   );
+}
+
+// From a newest-first list of candidate builds, pick the newest whose own version satisfies EVERY
+// predicate (the intersection of what the whole mod set requires of this mod). Prefers releases, then
+// falls back to any build. Returns null when nothing satisfies the constraints. Pure — the unit of the
+// resolver that's testable without the network.
+export function chooseVersion<T extends { version_number: string; version_type: string }>(
+  candidates: T[],
+  gameVersion: string,
+  predicates: (string | string[])[],
+): T | null {
+  const releases = candidates.filter((c) => c.version_type === "release");
+  const pool = releases.length > 0 ? releases : candidates;
+  for (const c of pool) {
+    const sem = extractSemver(c.version_number, gameVersion);
+    if (sem && predicates.every((p) => satisfies(sem, p))) return c;
+  }
+  return null;
 }

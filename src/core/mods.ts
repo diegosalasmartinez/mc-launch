@@ -2,14 +2,17 @@ import path from "node:path";
 import { access, readdir, rm } from "node:fs/promises";
 import type { GamePaths } from "../config/paths.js";
 import { downloadVerified, sha512OfFile } from "../net/download.js";
-import { readFabricMeta } from "./fabricMeta.js";
+import { extractSemver, readFabricMeta, satisfies } from "./fabricMeta.js";
 import { mapLimit } from "../net/pool.js";
 import {
+  formatPredicates,
   getCompatibleVersion,
   latestVersionsByHash,
+  pickVersionForAll,
   primaryFile,
   resolveRequiredDeps,
   versionsByHash,
+  type ConstraintMap,
 } from "./modrinth.js";
 import type { ModrinthVersion } from "../types/modrinth.js";
 
@@ -192,26 +195,62 @@ async function downloadPrimaryFiles(
   return entries.map((e) => e.file.filename);
 }
 
-// download a Fabric mod (plus its required deps, at versions the mod actually supports) into mods/.
+interface InstalledMod {
+  id: string;
+  version: string;
+  breaks: Record<string, string | string[]>;
+}
+
+// Read every installed jar's fabric.mod.json to learn what the CURRENT set requires: the version
+// ranges other mods put on each mod id (so a new install respects them regardless of order), plus each
+// mod's incompatibilities. Jars we can't read are skipped.
+async function collectConstraints(
+  modsDir: string,
+): Promise<{ dependsOn: ConstraintMap; installed: InstalledMod[] }> {
+  const dependsOn: ConstraintMap = new Map();
+  const installed: InstalledMod[] = [];
+  for (const file of await listInstalledFiles(modsDir)) {
+    if (!file.endsWith(".jar")) continue;
+    const meta = await readFabricMeta(path.join(modsDir, file));
+    if (!meta) continue;
+    installed.push({ id: meta.id, version: meta.version, breaks: meta.breaks });
+    for (const [modid, pred] of Object.entries(meta.depends)) {
+      dependsOn.set(modid, [...(dependsOn.get(modid) ?? []), pred]);
+    }
+  }
+  return { dependsOn, installed };
+}
+
+// Install a Fabric mod plus its required deps, choosing versions that satisfy the WHOLE mod set (the
+// mod's own ranges and those of the already-installed mods) so conflicts resolve regardless of install
+// order — e.g. adding Sodium while Iris is present picks Sodium 0.6.x, not the newest 0.8.x. Refuses
+// (and installs nothing) when the combination is genuinely incompatible.
 export async function installMod(
   paths: GamePaths,
   mcVersion: string,
   slug: string,
   onProgress?: (done: number, total: number) => void,
 ): Promise<string[]> {
-  const version = await getCompatibleVersion(slug, mcVersion, FABRIC_LOADER);
-  if (!version) {
-    throw new Error(`"${slug}" has no Fabric build for Minecraft ${mcVersion}`);
-  }
   const modsDir = paths.modsDir(mcVersion);
+  const constraints = await collectConstraints(modsDir);
+
+  // Pick this mod's version honoring what the already-installed mods require of it (keyed by slug =
+  // fabric modid for the mods we ship).
+  const onSelf = constraints.dependsOn.get(slug) ?? [];
+  const version = await pickVersionForAll(slug, mcVersion, FABRIC_LOADER, onSelf);
+  if (!version) {
+    throw new Error(
+      onSelf.length > 0
+        ? `No build of "${slug}" for Minecraft ${mcVersion} fits the installed mods (they need ${slug} ${formatPredicates(onSelf)}).`
+        : `"${slug}" has no Fabric build for Minecraft ${mcVersion}.`,
+    );
+  }
   const file = primaryFile(version);
   if (!file) {
     throw new Error(`"${slug}" has no downloadable file`);
   }
 
-  // Download the mod first so we can read its real dependency ranges from fabric.mod.json — Modrinth's
-  // dependency list only gives a project id, so without this we'd grab the newest dep (e.g. Sodium
-  // 0.8.x) even when the mod needs an older line (Iris needs Sodium 0.6.x).
+  // Download the mod so we can read its real ranges + incompatibilities from fabric.mod.json.
   await removeStaleProjectFiles(
     modsDir,
     new Set([version.project_id]),
@@ -223,16 +262,42 @@ export async function installMod(
     dest: jarPath,
     ...(file.hashes.sha1 ? { sha1: file.hashes.sha1 } : {}),
   });
-
   const meta = await readFabricMeta(jarPath);
+  const selfVersion = meta?.version || extractSemver(version.version_number, mcVersion) || "";
+
+  // Refuse mutually-incompatible combinations (fabric.mod.json "breaks"), in either direction, and
+  // don't leave the jar behind.
+  for (const [modid, pred] of Object.entries(meta?.breaks ?? {})) {
+    const blocked = constraints.installed.find((m) => m.id === modid && satisfies(m.version, pred));
+    if (blocked) {
+      await rm(jarPath, { force: true });
+      throw new Error(`"${slug}" is incompatible with the installed ${modid} ${blocked.version}.`);
+    }
+  }
+  if (meta && selfVersion) {
+    const blocker = constraints.installed.find(
+      (m) => m.breaks[meta.id] != null && satisfies(selfVersion, m.breaks[meta.id]),
+    );
+    if (blocker) {
+      await rm(jarPath, { force: true });
+      throw new Error(`The installed ${blocker.id} ${blocker.version} is incompatible with "${slug}".`);
+    }
+  }
+
+  // Merge this mod's own ranges into the set, then resolve its required deps against the whole set.
+  const constraintsOn: ConstraintMap = new Map(constraints.dependsOn);
+  for (const [modid, pred] of Object.entries(meta?.depends ?? {})) {
+    constraintsOn.set(modid, [...(constraintsOn.get(modid) ?? []), pred]);
+  }
   const { versions: deps, conflicts } = await resolveRequiredDeps(
     version,
     mcVersion,
     FABRIC_LOADER,
-    meta?.depends ?? {},
+    constraintsOn,
   );
   if (conflicts.length > 0) {
-    const detail = conflicts.map((c) => `${c.project} ${c.predicate}`).join(", ");
+    const detail = conflicts.map((c) => `${c.project} (${c.predicate})`).join(", ");
+    await rm(jarPath, { force: true });
     throw new Error(
       `"${slug}" needs ${detail}, but no compatible build exists for Minecraft ${mcVersion}.`,
     );

@@ -1,6 +1,6 @@
 import { getJson, postJson } from "../net/http.js";
 import { mapLimit } from "../net/pool.js";
-import { extractSemver, satisfies } from "./fabricMeta.js";
+import { chooseVersion } from "./fabricMeta.js";
 import type {
   ModrinthFile,
   ModrinthProject,
@@ -54,23 +54,21 @@ export async function getVersionById(id: string): Promise<ModrinthVersion> {
   return getJson<ModrinthVersion>(`${API}/version/${id}`);
 }
 
-// Newest build whose own version satisfies the Fabric predicate (e.g. Iris asks for sodium "0.6.x",
-// so among Sodium's 1.21.1 builds we pick 0.6.13, not the newer-but-incompatible 0.8.x). Prefers
-// releases; returns null when nothing matches (an unresolvable conflict).
-export async function pickVersionFor(
+// A mod id -> the version predicates the mod set imposes on it (each mod that depends on it contributes
+// one). The newest build satisfying ALL of them is the version to install.
+export type ConstraintMap = Map<string, (string | string[])[]>;
+
+// Newest build whose own version satisfies EVERY predicate (the intersection of what the whole set
+// requires of this mod — e.g. Iris asks sodium "0.6.x", so we pick 0.6.13, not the newer 0.8.x).
+// Prefers releases; returns null when nothing matches (an unresolvable conflict).
+export async function pickVersionForAll(
   idOrSlug: string,
   gameVersion: string,
   loader: string,
-  predicate: string | string[],
+  predicates: (string | string[])[],
 ): Promise<ModrinthVersion | null> {
   const versions = await getVersions(idOrSlug, gameVersion, loader);
-  const releases = versions.filter((v) => v.version_type === "release");
-  const pool = releases.length > 0 ? releases : versions;
-  for (const v of pool) {
-    const sem = extractSemver(v.version_number, gameVersion);
-    if (sem && satisfies(sem, predicate)) return v;
-  }
-  return null;
+  return chooseVersion(versions, gameVersion, predicates);
 }
 
 // given file hashes (sha512), return the version each file belongs to, keyed by
@@ -111,15 +109,16 @@ export interface DepResolution {
   conflicts: { project: string; predicate: string }[];
 }
 
-// Resolve required deps, honoring the version range the PARENT declares for each in its fabric.mod.json
-// (Modrinth's dependency list only carries a project id, not a range). A pinned version_id is fetched
-// directly; a dep the parent constrains is resolved to the newest build satisfying that range; an
-// unconstrained dep falls back to the newest compatible build. Embedded/optional deps are skipped.
+// Resolve required deps, honoring every version range the mod set declares for each dependency
+// (`constraintsOn` = the parent's own ranges merged with the already-installed mods', keyed by fabric
+// modid = the dependency's slug for the mods we ship). Modrinth's dependency list only carries a project
+// id, so without this we'd grab the newest build regardless of range. A pinned version_id is used
+// directly; a dep with no build satisfying the constraints is reported as a conflict, not installed.
 export async function resolveRequiredDeps(
   version: ModrinthVersion,
   gameVersion: string,
   loader: string,
-  parentDepends: Record<string, string | string[]> = {},
+  constraintsOn: ConstraintMap = new Map(),
 ): Promise<DepResolution> {
   const required = version.dependencies.filter(
     (d) => d.dependency_type === "required" && d.project_id,
@@ -132,22 +131,17 @@ export async function resolveRequiredDeps(
       return;
     }
     const project = await getProject(dep.project_id as string);
-    // The parent keys its ranges by fabric modid, which is the dependency's slug for the mods we ship.
-    const predicate = parentDepends[project.slug];
-    if (predicate == null) {
-      const v = await getCompatibleVersion(dep.project_id as string, gameVersion, loader);
-      if (v) versions.push(v);
-      return;
-    }
-    const chosen = await pickVersionFor(dep.project_id as string, gameVersion, loader, predicate);
+    const predicates = constraintsOn.get(project.slug) ?? [];
+    const chosen = await pickVersionForAll(dep.project_id as string, gameVersion, loader, predicates);
     if (chosen) {
       versions.push(chosen);
     } else {
-      conflicts.push({
-        project: project.slug,
-        predicate: Array.isArray(predicate) ? predicate.join(" || ") : predicate,
-      });
+      conflicts.push({ project: project.slug, predicate: formatPredicates(predicates) });
     }
   });
   return { versions, conflicts };
+}
+
+export function formatPredicates(predicates: (string | string[])[]): string {
+  return predicates.map((p) => (Array.isArray(p) ? p.join(" || ") : p)).join(" and ") || "any";
 }

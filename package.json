@@ -1,6 +1,6 @@
 {
   "name": "mc-launch",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "A vanilla Minecraft launcher that downloads the game and Java for you and gets you playing.",
   "author": "Diego",
@@ -20,7 +20,8 @@
     "dist": "electron-vite build && electron-builder",
     "dist:dir": "electron-vite build && electron-builder --dir",
     "launch": "tsx src/cli/index.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "test": "node --import tsx --test src/core/fabricMeta.test.ts"
   },
   "build": {
     "appId": "dev.diegosalas.mclaunch",
