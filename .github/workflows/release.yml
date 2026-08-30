@@ -26,5 +26,5 @@ jobs:
         run: npx electron-builder --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # no code-signing certs; skip signing instead of failing
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # No Apple cert: electron-builder ad-hoc signs the mac app (mac.identity: null) so arm64
+          # will launch. Not notarized, so a one-time "unidentified developer" prompt remains.

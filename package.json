@@ -1,6 +1,6 @@
 {
   "name": "mc-launch",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "A vanilla Minecraft launcher that downloads the game and Java for you and gets you playing.",
   "author": "Diego",
@@ -45,7 +45,9 @@
     },
     "mac": {
       "target": "dmg",
-      "category": "public.app-category.games"
+      "category": "public.app-category.games",
+      "identity": null,
+      "gatekeeperAssess": false
     },
     "linux": {
       "target": "AppImage",
