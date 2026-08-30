@@ -1,6 +1,6 @@
 {
   "name": "mc-launch",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "A vanilla Minecraft launcher that downloads the game and Java for you and gets you playing.",
   "author": "Diego",
@@ -26,6 +26,7 @@
     "appId": "dev.diegosalas.mclaunch",
     "productName": "MC Launch",
     "artifactName": "MC-Launch-${version}.${ext}",
+    "afterPack": "./build/afterPack.cjs",
     "directories": {
       "output": "release"
     },
