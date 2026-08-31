@@ -130,6 +130,34 @@ export function satisfies(version: string, predicate: string | string[] | undefi
   );
 }
 
+export interface InstalledMod {
+  id: string;
+  version: string;
+  breaks: Record<string, string | string[]>;
+}
+
+// Would adding `newMod` create a hard incompatibility (a fabric "breaks" that matches), in either
+// direction? Mods in `replacing` are ignored — this install is swapping their old version for a fresh
+// one (e.g. installing Iris downgrades an installed Sodium 0.8.x to 0.6.x, so the old Sodium's break
+// against Iris is about to disappear and must not block the install). Returns a message, or null if OK.
+export function breakConflict(
+  newMod: { id: string; version: string; breaks: Record<string, string | string[]> },
+  replacing: Set<string>,
+  installed: InstalledMod[],
+): string | null {
+  const others = installed.filter((m) => !replacing.has(m.id) && m.id !== newMod.id);
+  for (const [modid, pred] of Object.entries(newMod.breaks)) {
+    const m = others.find((x) => x.id === modid && satisfies(x.version, pred));
+    if (m) return `"${newMod.id}" is incompatible with the installed ${m.id} ${m.version}.`;
+  }
+  for (const m of others) {
+    if (m.breaks[newMod.id] != null && satisfies(newMod.version, m.breaks[newMod.id])) {
+      return `The installed ${m.id} ${m.version} is incompatible with "${newMod.id}".`;
+    }
+  }
+  return null;
+}
+
 // From a newest-first list of candidate builds, pick the newest whose own version satisfies EVERY
 // predicate (the intersection of what the whole mod set requires of this mod). Prefers releases, then
 // falls back to any build. Returns null when nothing satisfies the constraints. Pure — the unit of the

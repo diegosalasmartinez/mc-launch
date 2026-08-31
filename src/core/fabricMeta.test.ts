@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chooseVersion, extractSemver, satisfies } from "./fabricMeta.js";
+import { breakConflict, chooseVersion, extractSemver, satisfies } from "./fabricMeta.js";
 
 test("extractSemver strips the embedded game version", () => {
   assert.equal(extractSemver("mc1.21.1-0.6.13-fabric", "1.21.1"), "0.6.13");
@@ -57,4 +57,34 @@ test("chooseVersion returns null when constraints can't all be met", () => {
 test("chooseVersion prefers releases over betas", () => {
   const chosen = chooseVersion(sodium, "1.21.1", [["0.8.x"]]);
   assert.equal(chosen?.version_number, "mc1.21.1-0.8.13-fabric");
+});
+
+const iris = { id: "iris", version: "1.8.8", breaks: { optifabric: "*" } as Record<string, string | string[]> };
+const installed = [
+  { id: "sodium", version: "0.8.13", breaks: { iris: "<1.8.13" } }, // Sodium 0.8 breaks old Iris
+  { id: "lithium", version: "0.15.4", breaks: {} },
+];
+
+test("breakConflict ignores a mod this install replaces (transient Sodium/Iris break)", () => {
+  // Installing Iris resolves Sodium down to 0.6.x, so the installed Sodium 0.8.13's break disappears.
+  const result = breakConflict(iris, new Set(["iris", "sodium"]), installed);
+  assert.equal(result, null);
+});
+
+test("breakConflict reports a break when the offending mod is NOT being replaced", () => {
+  const result = breakConflict(iris, new Set(["iris"]), installed);
+  assert.match(result ?? "", /sodium 0\.8\.13 is incompatible/);
+});
+
+test("breakConflict catches the new mod breaking an installed one", () => {
+  const withOptifabric = [{ id: "optifabric", version: "1.13.0", breaks: {} }];
+  const result = breakConflict(iris, new Set(["iris"]), withOptifabric);
+  assert.match(result ?? "", /incompatible with the installed optifabric/);
+});
+
+test("breakConflict returns null when nothing conflicts", () => {
+  const result = breakConflict(iris, new Set(["iris", "sodium"]), [
+    { id: "lithium", version: "0.15.4", breaks: {} },
+  ]);
+  assert.equal(result, null);
 });

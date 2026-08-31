@@ -42,17 +42,30 @@ export function Catalog({
   const [removing, setRemoving] = useState<Record<string, boolean>>({});
   const [updating, setUpdating] = useState<Record<string, boolean>>({});
 
-  // re-read installed files + updates after any change to the folder
+  const loadRecommended = (): Promise<RecommendedItem[]> =>
+    type === "shader"
+      ? window.mcl.listRecommendedShaders(version)
+      : type === "resourcepack"
+        ? window.mcl.listRecommendedResourcepacks(version)
+        : window.mcl.listRecommendedMods(version);
+
+  // re-read installed files, updates, and the recommended list after any change to the folder. The list
+  // is refetched too because its per-card "installed" flag is project-identity truth that a plain
+  // filename read can't recompute (e.g. a Sodium the resolver downgraded to match Iris).
   async function refreshState(): Promise<void> {
     updatesCache.delete(cacheKey(type, version));
+    listCache.delete(cacheKey(type, version));
     try {
-      const [files, ups] = await Promise.all([
+      const [files, ups, list] = await Promise.all([
         window.mcl.listInstalled(type, version),
         window.mcl.findUpdates(type, version),
+        loadRecommended(),
       ]);
       setInstalledFiles(files);
       updatesCache.set(cacheKey(type, version), ups);
       setUpdates(ups);
+      listCache.set(cacheKey(type, version), list);
+      setItems(list);
     } catch {
       // keep whatever we had
     }
@@ -68,13 +81,7 @@ export function Catalog({
       setListState("ready");
     } else {
       setListState("loading");
-      const load =
-        type === "shader"
-          ? window.mcl.listRecommendedShaders(version)
-          : type === "resourcepack"
-            ? window.mcl.listRecommendedResourcepacks(version)
-            : window.mcl.listRecommendedMods(version);
-      load
+      loadRecommended()
         .then((list) => {
           if (stale) return;
           listCache.set(cacheKey(type, version), list);
@@ -232,8 +239,11 @@ export function Catalog({
 
       {items.map((item) => {
         const transient = busy[item.slug];
+        // item.installed is project-identity truth (survives downgrades); the filename check is the
+        // fast local flip right after installing the newest build, before the list refetches.
         const installed =
-          item.fileName !== null && installedFiles.includes(item.fileName);
+          item.installed ||
+          (item.fileName !== null && installedFiles.includes(item.fileName));
         const cardUpdate = updateForCard(item);
         return (
           <div className="catalog-item" key={item.slug}>

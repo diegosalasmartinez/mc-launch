@@ -23,7 +23,7 @@ import {
   installMod,
   installResourcepack,
   installShader,
-  isInstalled,
+  installedProjectIds,
   listInstalledFiles,
   removeInstalledFile,
   type ModUpdate,
@@ -80,6 +80,9 @@ async function describeRecommended(
 ): Promise<RecommendedItem[]> {
   const loader = loaderFor(type);
   const dir = contentDir(type, mcVersion);
+  // "installed" is decided by project identity (which projects are on disk), not by the newest build's
+  // filename — a downgraded build (Sodium 0.6.x under Iris) must still read as installed.
+  const installedIds = await installedProjectIds(dir);
 
   const items = await mapLimit(entries, DESCRIBE_CONCURRENCY, async (entry) => {
     try {
@@ -98,7 +101,7 @@ async function describeRecommended(
         pageUrl: `https://modrinth.com/${type}/${entry.slug}`,
         license: project.license?.id ?? null,
         compatible: version !== null,
-        installed: version ? await isInstalled(version, dir) : false,
+        installed: version ? installedIds.has(version.project_id) : false,
         fileName: file?.filename ?? null,
       };
       return item;

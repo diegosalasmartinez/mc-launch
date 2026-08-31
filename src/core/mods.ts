@@ -2,12 +2,17 @@ import path from "node:path";
 import { access, readdir, rm } from "node:fs/promises";
 import type { GamePaths } from "../config/paths.js";
 import { downloadVerified, sha512OfFile } from "../net/download.js";
-import { extractSemver, readFabricMeta, satisfies } from "./fabricMeta.js";
+import {
+  breakConflict,
+  extractSemver,
+  readFabricMeta,
+  type InstalledMod,
+} from "./fabricMeta.js";
 import { mapLimit } from "../net/pool.js";
 import {
   formatPredicates,
   getCompatibleVersion,
-  latestVersionsByHash,
+  getProject,
   pickVersionForAll,
   primaryFile,
   resolveRequiredDeps,
@@ -67,8 +72,9 @@ export interface ModUpdate {
   sha1?: string;
 }
 
-// hash every installed file, ask Modrinth for the latest build matching this
-// loader + game version, and report the ones whose primary file differs.
+// Offer each installed file the newest build that keeps the WHOLE set compatible — not just the newest
+// build, which could break a dependent (e.g. Sodium 0.8.x offered while the installed Iris needs 0.6.x).
+// A file already at its newest compatible version yields no update.
 export async function detectUpdates(
   dir: string,
   loader: string,
@@ -84,30 +90,31 @@ export async function detectUpdates(
   );
   if (valid.length === 0) return [];
 
-  const latest = await latestVersionsByHash(
-    valid.map((v) => v.hash),
-    loader,
-    gameVersion,
-  );
+  // Identify each file's project, and the ranges the whole set imposes on each mod.
+  const byHash = await versionsByHash(valid.map((v) => v.hash));
+  const { dependsOn } = await collectConstraints(dir);
 
-  const updates: ModUpdate[] = [];
-  for (const { file, hash } of valid) {
-    const version = latest[hash];
-    if (!version) continue; // unknown file, or no build for this version
-    // don't push people from a stable build onto a beta/alpha "latest"
-    if (version.version_type !== "release") continue;
-    const primary = primaryFile(version);
-    if (!primary?.hashes.sha512) continue;
-    if (primary.hashes.sha512 !== hash) {
-      updates.push({
-        oldFileName: file,
-        newFileName: primary.filename,
-        url: primary.url,
-        ...(primary.hashes.sha1 ? { sha1: primary.hashes.sha1 } : {}),
-      });
-    }
-  }
-  return updates;
+  const found = await mapLimit(valid, DOWNLOAD_CONCURRENCY, async ({ file, hash }) => {
+    const current = byHash[hash];
+    if (!current) return null; // unknown file
+    const project = await getProject(current.project_id);
+    const target = await pickVersionForAll(
+      current.project_id,
+      gameVersion,
+      loader,
+      dependsOn.get(project.slug) ?? [],
+    );
+    if (target?.version_type !== "release") return null; // don't nudge a stable build onto a beta/alpha
+    const primary = primaryFile(target);
+    if (!primary?.hashes.sha512 || primary.hashes.sha512 === hash) return null; // already current
+    return {
+      oldFileName: file,
+      newFileName: primary.filename,
+      url: primary.url,
+      ...(primary.hashes.sha1 ? { sha1: primary.hashes.sha1 } : {}),
+    } satisfies ModUpdate;
+  });
+  return found.filter((u): u is ModUpdate => u !== null);
 }
 
 // download the newer file, then drop the old one (unless same name -> overwritten)
@@ -125,14 +132,18 @@ export async function applyUpdate(
   }
 }
 
-// has this version's primary file already been written into `dir`?
-export async function isInstalled(
-  version: ModrinthVersion,
-  dir: string,
-): Promise<boolean> {
-  const file = primaryFile(version);
-  if (!file) return false;
-  return fileExists(path.join(dir, file.filename));
+// The Modrinth project_id of every installed file we can identify (by hash). Lets us tell whether a
+// recommended mod is installed by project identity, not filename — so a build the resolver downgraded
+// (e.g. Sodium 0.6.x under Iris) still counts as installed even though its name differs from the newest.
+export async function installedProjectIds(dir: string): Promise<Set<string>> {
+  const files = await listInstalledFiles(dir);
+  const hashed = await mapLimit(files, DOWNLOAD_CONCURRENCY, (file) =>
+    sha512OfFile(path.join(dir, file)),
+  );
+  const hashes = hashed.filter((h): h is string => h !== null);
+  if (hashes.length === 0) return new Set();
+  const byHash = await versionsByHash(hashes);
+  return new Set(Object.values(byHash).map((v) => v.project_id));
 }
 
 // remove any installed file that's a different build of a project we're about to
@@ -193,12 +204,6 @@ async function downloadPrimaryFiles(
     onProgress?.(done, entries.length);
   });
   return entries.map((e) => e.file.filename);
-}
-
-interface InstalledMod {
-  id: string;
-  version: string;
-  breaks: Record<string, string | string[]>;
 }
 
 // Read every installed jar's fabric.mod.json to learn what the CURRENT set requires: the version
@@ -265,31 +270,12 @@ export async function installMod(
   const meta = await readFabricMeta(jarPath);
   const selfVersion = meta?.version || extractSemver(version.version_number, mcVersion) || "";
 
-  // Refuse mutually-incompatible combinations (fabric.mod.json "breaks"), in either direction, and
-  // don't leave the jar behind.
-  for (const [modid, pred] of Object.entries(meta?.breaks ?? {})) {
-    const blocked = constraints.installed.find((m) => m.id === modid && satisfies(m.version, pred));
-    if (blocked) {
-      await rm(jarPath, { force: true });
-      throw new Error(`"${slug}" is incompatible with the installed ${modid} ${blocked.version}.`);
-    }
-  }
-  if (meta && selfVersion) {
-    const blocker = constraints.installed.find(
-      (m) => m.breaks[meta.id] != null && satisfies(selfVersion, m.breaks[meta.id]),
-    );
-    if (blocker) {
-      await rm(jarPath, { force: true });
-      throw new Error(`The installed ${blocker.id} ${blocker.version} is incompatible with "${slug}".`);
-    }
-  }
-
   // Merge this mod's own ranges into the set, then resolve its required deps against the whole set.
   const constraintsOn: ConstraintMap = new Map(constraints.dependsOn);
   for (const [modid, pred] of Object.entries(meta?.depends ?? {})) {
     constraintsOn.set(modid, [...(constraintsOn.get(modid) ?? []), pred]);
   }
-  const { versions: deps, conflicts } = await resolveRequiredDeps(
+  const { versions: deps, conflicts, slugs } = await resolveRequiredDeps(
     version,
     mcVersion,
     FABRIC_LOADER,
@@ -301,6 +287,20 @@ export async function installMod(
     throw new Error(
       `"${slug}" needs ${detail}, but no compatible build exists for Minecraft ${mcVersion}.`,
     );
+  }
+
+  // Refuse genuinely-incompatible combinations (fabric "breaks") — but ignore mods this install
+  // replaces: resolving the deps above swaps their old versions for compatible ones (e.g. Sodium
+  // 0.8.x -> 0.6.x), so a stale break against the incoming mod must not block it.
+  const replacing = new Set<string>([slug, ...slugs]);
+  const conflict = breakConflict(
+    { id: meta?.id ?? slug, version: selfVersion, breaks: meta?.breaks ?? {} },
+    replacing,
+    constraints.installed,
+  );
+  if (conflict) {
+    await rm(jarPath, { force: true });
+    throw new Error(conflict);
   }
 
   const depNames = await downloadPrimaryFiles(deps, modsDir, onProgress);

@@ -83,30 +83,14 @@ export async function versionsByHash(
   });
 }
 
-// given file hashes (sha512), return the latest version matching loader + game
-// version for each, keyed by the input hash. Hashes with no match are omitted.
-export async function latestVersionsByHash(
-  hashes: string[],
-  loader: string,
-  gameVersion: string,
-): Promise<Record<string, ModrinthVersion>> {
-  if (hashes.length === 0) return {};
-  return postJson<Record<string, ModrinthVersion>>(
-    `${API}/version_files/update`,
-    {
-      hashes,
-      algorithm: "sha512",
-      loaders: [loader],
-      game_versions: [gameVersion],
-    },
-  );
-}
-
 export interface DepResolution {
   versions: ModrinthVersion[];
   // Required deps with no build compatible with the parent's declared range (e.g. an Iris that needs
   // sodium 0.6.x when only 0.8.x exists) — the mod shouldn't be installed with these unmet.
   conflicts: { project: string; predicate: string }[];
+  // Slugs (= fabric modids for the mods we ship) of the resolved deps, so the caller knows which
+  // already-installed mods this install replaces.
+  slugs: string[];
 }
 
 // Resolve required deps, honoring every version range the mod set declares for each dependency
@@ -125,12 +109,14 @@ export async function resolveRequiredDeps(
   );
   const versions: ModrinthVersion[] = [];
   const conflicts: { project: string; predicate: string }[] = [];
+  const slugs: string[] = [];
   await mapLimit(required, DEP_CONCURRENCY, async (dep) => {
+    const project = await getProject(dep.project_id as string);
+    slugs.push(project.slug);
     if (dep.version_id) {
       versions.push(await getVersionById(dep.version_id));
       return;
     }
-    const project = await getProject(dep.project_id as string);
     const predicates = constraintsOn.get(project.slug) ?? [];
     const chosen = await pickVersionForAll(dep.project_id as string, gameVersion, loader, predicates);
     if (chosen) {
@@ -139,7 +125,7 @@ export async function resolveRequiredDeps(
       conflicts.push({ project: project.slug, predicate: formatPredicates(predicates) });
     }
   });
-  return { versions, conflicts };
+  return { versions, conflicts, slugs };
 }
 
 export function formatPredicates(predicates: (string | string[])[]): string {
