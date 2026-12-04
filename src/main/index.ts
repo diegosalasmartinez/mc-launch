@@ -36,6 +36,10 @@ app.setName("MC Launch");
 // set under `electron-vite dev` (renderer served over http)
 const devRendererUrl = process.env["ELECTRON_RENDERER_URL"];
 
+// MCL_* test hooks (screenshot, autoplay, forced progress/error) only work unpackaged (`electron .`, dev),
+// so a stray env var on a user's machine can never auto-launch the game or quit a shipped build
+const testHooks = !app.isPackaged;
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 920,
@@ -43,11 +47,13 @@ function createWindow(): BrowserWindow {
     show: false,
     backgroundColor: "#0f1115",
     webPreferences: {
-      // renderer gets no node access; it talks to main only through the preload contextBridge
+      // renderer gets no node access; it talks to main only through the preload contextBridge.
+      // the preload is sandboxed too: it only needs contextBridge + ipcRenderer, and its one
+      // import (src/shared/ipc.ts) is bundled in, so it never require()s anything but electron
       preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
@@ -69,7 +75,7 @@ function createWindow(): BrowserWindow {
     console.log("[main] renderer loaded");
 
     // test hook: MCL_SCREENSHOT=<path> captures the window to a png, then quits
-    const shot = process.env["MCL_SCREENSHOT"];
+    const shot = testHooks ? process.env["MCL_SCREENSHOT"] : undefined;
     if (shot) {
       const delay = Number(process.env["MCL_SCREENSHOT_DELAY"] ?? 2500);
       setTimeout(() => {
@@ -85,17 +91,19 @@ function createWindow(): BrowserWindow {
 
   // test hook: MCL_AUTOPLAY=1 auto-invokes play() through the real ipc path (verify launch without a click)
   const qs: string[] = [];
-  if (process.env["MCL_AUTOPLAY"] === "1") {
-    qs.push("autoplay=1");
-    qs.push(`u=${encodeURIComponent(process.env["MCL_USERNAME"] ?? "Player")}`);
-    qs.push(`v=${encodeURIComponent(process.env["MCL_VERSION"] ?? "")}`);
-  }
-  // MCL_PROGRESS forces the progress line; MCL_ERROR seeds the friendly error mapper (ui tests)
-  if (process.env["MCL_PROGRESS"]) {
-    qs.push(`progress=${encodeURIComponent(process.env["MCL_PROGRESS"])}`);
-  }
-  if (process.env["MCL_ERROR"]) {
-    qs.push(`error=${encodeURIComponent(process.env["MCL_ERROR"])}`);
+  if (testHooks) {
+    if (process.env["MCL_AUTOPLAY"] === "1") {
+      qs.push("autoplay=1");
+      qs.push(`u=${encodeURIComponent(process.env["MCL_USERNAME"] ?? "Player")}`);
+      qs.push(`v=${encodeURIComponent(process.env["MCL_VERSION"] ?? "")}`);
+    }
+    // MCL_PROGRESS forces the progress line; MCL_ERROR seeds the friendly error mapper (ui tests)
+    if (process.env["MCL_PROGRESS"]) {
+      qs.push(`progress=${encodeURIComponent(process.env["MCL_PROGRESS"])}`);
+    }
+    if (process.env["MCL_ERROR"]) {
+      qs.push(`error=${encodeURIComponent(process.env["MCL_ERROR"])}`);
+    }
   }
   const query = qs.join("&");
 
