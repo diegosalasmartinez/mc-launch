@@ -20,6 +20,7 @@
     "dist": "electron-vite build && electron-builder",
     "dist:dir": "electron-vite build && electron-builder --dir",
     "launch": "tsx src/cli/index.ts",
+    "icon": "tsx scripts/build-icon.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\""
   },

@@ -51,8 +51,10 @@ Current palette (to be confirmed in the options phase):
   convention and the brand (dirt/stone), not a default.
 - Motion: progress only (download bar, step changes). No endless animation.
   Reduced motion respected.
-- Icon and illustration: the current app icon is a grass block close to
-  Mojang's texture. Prefer an original mark.
+- Icon and illustration: the mark is 16x16 pixel art in
+  `src/shared/brandMark.ts` (seeded grass/dirt texture, warm-white play with a
+  1px down-right shadow). It feeds the top-bar logo and `npm run icon`
+  (build/icon.png). Edit the pixel map, never the PNG.
 
 ## Voice
 - Language: English (global audience, matches README and portfolio).
@@ -92,5 +94,6 @@ for mouse targets (never under 24 px, WCAG 2.2); `touch-action` does not apply.
 | 2026-12-04 | Digits are always set in Cascadia Mono, also inside Pixelify headings, buttons and badges; muted text is `#AAA08A` (7.4 on surface, 7.2 on the bars) | Pixelify's 2 reads as 8 and its 5 as S: "1.21.1" looked like "1.81.1" and "62%" like "68%". Version numbers must be unambiguous in a launcher | Headings, Play label, progress, counters |
 | 2026-12-04 | Nothing competes with Play: it is the only large filled green control. Secondary actions (Install, Update, Retry) are stone buttons with colored labels; accent colors stay on small text and badges | Derived from the owner's rule above, applied to every screen | Add-ons, dialogs, banners |
 | 2026-12-04 | Pixelify Sans is used at weight 400 only (`--display-weight`) | From 600 up its C closes into an O at 1x: "MC Launch" read "MO Launch", "Changes" read "Ohanges" | Every Pixelify text |
+| 2026-12-04 | Logo: textured 16x16 block with a warm-white play and a 1px shadow (variant A), replacing the flat-color draft and the old Mojang-like grass icon | Owner: the flat draft "doesn't follow the essence of Minecraft pixels", and the arrow wasn't centered (left side heavier, too low). Now centered vertically on the block and optically horizontally (centroid on the middle); picked A over a carved variant that lost contrast at 16-32px | Top bar, app icon |
 | 2026-12-04 | Exception: inside a modal, its one primary action is the green filled button | Owner: "it's a modal, so I'd make the button green: there's nothing else to do there, Play can't be pressed" | Welcome dialog and any future modal |
 | 2026-12-04 | Structure: top bar with brand and two sections (Play, Add-ons); persistent Play bar (version with installed first, name, "Mods On/Off · N installed", Play); Play screen shows patch notes, then visible steps while preparing, then a "running" panel with a collapsible log; Add-ons merges Mods/Shaders/Resource packs behind a segmented control, installed first; errors in a banner with "Try again"; "How it works" reopens the welcome; drop "coming soon" | Approved by owner after the audit: logs hid the notes, three near-identical tabs, Fabric jargon, invisible progress and errors | Whole app |
