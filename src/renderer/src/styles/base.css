@@ -27,7 +27,7 @@ h2,
 h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--display-weight);
   font-variant-ligatures: none; /* Pixelify's "fi" ligature reads as "A" */
   color: var(--title);
   text-shadow: var(--text-shadow);

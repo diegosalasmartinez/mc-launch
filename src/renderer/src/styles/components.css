@@ -20,7 +20,7 @@
   box-shadow: var(--bevel);
   color: var(--title);
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--display-weight);
   font-size: var(--t-small);
   font-variant-ligatures: none;
   letter-spacing: 1px;
@@ -259,7 +259,7 @@
   box-shadow: inset 2px 2px 0 var(--hi);
   color: var(--muted);
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--display-weight);
   font-size: var(--t-small);
   font-variant-ligatures: none;
   cursor: pointer;

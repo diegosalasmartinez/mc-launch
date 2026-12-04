@@ -31,7 +31,7 @@
   align-items: center;
   gap: 10px;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--display-weight);
   font-size: var(--t-brand);
   color: var(--title);
   text-shadow: var(--text-shadow);
@@ -55,7 +55,7 @@
   margin-bottom: -2px;
   background: none;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--display-weight);
   font-size: var(--t-h3);
   color: var(--muted);
   cursor: pointer;
@@ -96,7 +96,7 @@
   background: var(--raised);
   border: var(--border);
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--display-weight);
   font-size: var(--t-caption);
   color: var(--title);
 }
@@ -488,7 +488,7 @@
   color: var(--on-grass);
   box-shadow: var(--bevel-grass);
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--display-weight);
   font-size: var(--t-play);
   font-variant-ligatures: none;
   letter-spacing: 2px;

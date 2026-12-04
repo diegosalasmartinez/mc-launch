@@ -8,6 +8,8 @@
   /* ---- Type: Pixelify Sans for display, Cascadia Mono for reading text and every digit ---- */
   --font-display: "Pixelify Sans", ui-monospace, monospace;
   --font-body: "Cascadia Mono", ui-monospace, "Consolas", monospace;
+  /* Pixelify only at 400: from 600 up its C closes into an O at 1x ("MC" reads "MO") */
+  --display-weight: 400;
 
   /* 8 roles, one size and line height each (desktop window, 860px and up) */
   --t-display: 34px;  --lh-display: 1.05;
