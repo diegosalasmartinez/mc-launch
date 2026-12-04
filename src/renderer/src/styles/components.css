@@ -1,0 +1,336 @@
+/* Shared components: one implementation per pattern. */
+
+/* ---- Panel: a bevelled block that holds a screen's content ---- */
+.panel {
+  background: var(--surface);
+  border: var(--border);
+  box-shadow: inset 2px 2px 0 var(--hi);
+}
+
+/* ---- Buttons ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: var(--border);
+  background: var(--raised);
+  box-shadow: var(--bevel);
+  color: var(--title);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--t-small);
+  font-variant-ligatures: none;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.btn:active:not(:disabled) {
+  box-shadow: inset -2px -2px 0 var(--hi), inset 2px 2px 0 var(--lo);
+}
+
+.btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.btn--install {
+  color: var(--grass-ink);
+}
+
+.btn--update {
+  color: var(--gold-ink);
+}
+
+.btn--sm {
+  height: 30px;
+  padding: 0 10px;
+}
+
+/* Filled green: Play, or the one action of a modal (Play can't be pressed behind it) */
+.btn--primary {
+  height: 48px;
+  padding: 0 28px;
+  background: var(--grass);
+  color: var(--on-grass);
+  box-shadow: var(--bevel-grass);
+  font-size: var(--t-h3);
+}
+
+.btn--primary:active:not(:disabled) {
+  box-shadow: inset -3px -3px 0 var(--grass-hi), inset 3px 3px 0 var(--grass-lo);
+}
+
+/* Text button: secondary actions that shouldn't look like buttons */
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--t-small);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.link:disabled {
+  cursor: default;
+  text-decoration: none;
+}
+
+.link--danger {
+  color: var(--danger-ink);
+}
+
+.link--danger:hover:not(:disabled) {
+  color: var(--danger-ink);
+  filter: brightness(1.15);
+}
+
+/* ---- Pixel icons ---- */
+.pixel-icon {
+  flex: 0 0 auto;
+  shape-rendering: crispEdges;
+}
+
+/* ---- Status badge (a state, not an action) ---- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-small);
+  color: var(--grass-ink);
+}
+
+/* ---- Form controls ---- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--t-caption);
+  line-height: var(--lh-caption);
+  color: var(--muted);
+}
+
+.control {
+  position: relative;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--raised);
+  border: var(--border);
+  box-shadow: inset 2px 2px 0 var(--hi);
+  font-size: var(--t-body);
+  color: var(--title);
+}
+
+.control:focus-within {
+  border-color: var(--grass);
+}
+
+.control input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  outline: none;
+  user-select: text;
+}
+
+.control input::placeholder {
+  color: var(--muted);
+}
+
+.control--invalid,
+.control--invalid:focus-within {
+  border-color: var(--danger-ink);
+}
+
+/* A styled select: the real <select> sits invisible on top, so the native picker and keyboard still work */
+.select {
+  justify-content: space-between;
+}
+
+.select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.select select:disabled {
+  cursor: default;
+}
+
+.select__tag {
+  margin-left: auto;
+  font-size: var(--t-caption);
+  color: var(--grass-ink);
+}
+
+/* ---- Switch ---- */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--t-small);
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.switch__track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  flex: 0 0 auto;
+  border: var(--border);
+  background: var(--well);
+  box-shadow: inset 2px 2px 0 var(--lo);
+}
+
+.switch__track::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--muted);
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.switch[aria-checked="true"] .switch__track {
+  background: var(--grass);
+  box-shadow: inset 2px 2px 0 var(--grass-hi), inset -2px -2px 0 var(--grass-lo);
+}
+
+.switch[aria-checked="true"] .switch__track::after {
+  left: auto;
+  right: 2px;
+  background: var(--title);
+}
+
+.switch strong {
+  color: var(--title);
+  font-weight: 600;
+}
+
+/* ---- Segmented control ---- */
+.segmented {
+  display: flex;
+  border: var(--border);
+}
+
+.segmented button {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-right: var(--border);
+  background: var(--raised);
+  box-shadow: inset 2px 2px 0 var(--hi);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--t-small);
+  font-variant-ligatures: none;
+  cursor: pointer;
+}
+
+.segmented button:last-child {
+  border-right: 0;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--raised-on);
+  color: var(--title);
+  box-shadow: inset 0 -4px 0 var(--grass);
+}
+
+/* ---- Progress meter ---- */
+.meter {
+  position: relative;
+  height: 24px;
+  border: var(--border);
+  background: var(--well);
+}
+
+.meter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background-color: var(--grass);
+  /* block segments every 16px */
+  background-image: linear-gradient(90deg, transparent calc(100% - 2px), rgba(0, 0, 0, 0.25) 0);
+  background-size: 16px 100%;
+  box-shadow: inset 0 3px 0 var(--grass-hi), inset 0 -3px 0 var(--grass-lo);
+  transition: width 0.2s linear;
+}
+
+.meter__pct {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: var(--title);
+  text-shadow: var(--text-shadow);
+}
+
+/* ---- Banner (errors) ---- */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px;
+  background: var(--danger-bg);
+  border: var(--border);
+  box-shadow: inset 4px 0 0 var(--danger-ink);
+}
+
+.banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.banner__text strong {
+  display: block;
+  font-weight: 600;
+  color: var(--danger-ink);
+}
+
+.banner__text span {
+  display: block;
+  font-size: var(--t-small);
+  line-height: var(--lh-small);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}

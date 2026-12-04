@@ -19,6 +19,8 @@
 
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "electron.vite.config.ts"],
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "electron.vite.config.ts"],
+  // renderer helpers with unit tests run under node, so their tests are checked here (files ignores exclude)
+  "files": ["src/renderer/src/lib/format.test.ts"],
   "exclude": ["node_modules", "out", "src/renderer"]
 }

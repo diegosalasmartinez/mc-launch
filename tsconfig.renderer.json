@@ -6,6 +6,7 @@
     "types": [],
     "noEmit": true
   },
+  "files": [],
   "include": ["src/renderer", "src/shared"],
-  "exclude": ["node_modules", "out"]
+  "exclude": ["node_modules", "out", "src/**/*.test.ts"]
 }

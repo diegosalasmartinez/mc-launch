@@ -31,6 +31,8 @@ const api: LauncherApi = {
     ipcRenderer.invoke(IPC.installContent, type, slug, version),
   listInstalled: (type: ContentType, version: string) =>
     ipcRenderer.invoke(IPC.listInstalled, type, version),
+  describeInstalled: (type: ContentType, version: string) =>
+    ipcRenderer.invoke(IPC.describeInstalled, type, version),
   removeInstalled: (type: ContentType, version: string, fileName: string) =>
     ipcRenderer.invoke(IPC.removeInstalled, type, version, fileName),
   findUpdates: (type: ContentType, version: string) =>

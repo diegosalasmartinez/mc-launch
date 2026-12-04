@@ -2,6 +2,8 @@ export interface VersionSummary {
   id: string;
   type: string;
   releaseTime: string;
+  /** client jar + version json are already on disk */
+  installed: boolean;
 }
 
 export interface PlayOptions {
@@ -53,7 +55,22 @@ export interface InstallResult {
 export interface ContentUpdate {
   oldFileName: string;
   newFileName: string;
+  /** human version numbers ("0.116.15"), when Modrinth knows them */
+  oldVersion: string | null;
+  newVersion: string | null;
 }
+
+/** an installed file, identified on Modrinth by its hash when possible */
+export interface InstalledItem {
+  fileName: string;
+  /** null when the file isn't on Modrinth or Modrinth is unreachable */
+  title: string | null;
+  iconUrl: string | null;
+  version: string | null;
+}
+
+/** the steps a launch goes through, in order (mods only when launching with Fabric) */
+export type LaunchStep = "checks" | "game" | "mods" | "java" | "launch";
 
 export interface ReleaseNotes {
   version: string;
@@ -65,7 +82,7 @@ export interface ReleaseNotes {
 }
 
 export type ProgressEvent =
-  | { kind: "step"; message: string }
+  | { kind: "step"; step: LaunchStep; message: string }
   | { kind: "assets"; done: number; total: number }
   | { kind: "java"; done: number; total: number }
   | { kind: "launched"; message: string }
@@ -85,6 +102,7 @@ export const IPC = {
   listRecommendedResourcepacks: "launcher:listRecommendedResourcepacks",
   installContent: "launcher:installContent",
   listInstalled: "launcher:listInstalled",
+  describeInstalled: "launcher:describeInstalled",
   removeInstalled: "launcher:removeInstalled",
   findUpdates: "launcher:findUpdates",
   updateContent: "launcher:updateContent",
@@ -110,6 +128,8 @@ export interface LauncherApi {
   ): Promise<InstallResult>;
   /** filenames currently present in the version's mods folder (or shaderpacks) */
   listInstalled(type: ContentType, version: string): Promise<string[]>;
+  /** the same files with their Modrinth name, icon and version (a network call; falls back to names) */
+  describeInstalled(type: ContentType, version: string): Promise<InstalledItem[]>;
   removeInstalled(
     type: ContentType,
     version: string,

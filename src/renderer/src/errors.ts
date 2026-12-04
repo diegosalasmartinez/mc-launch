@@ -14,14 +14,14 @@ export function toFriendlyError(err: unknown): FriendlyError {
   ) {
     return {
       title: "Couldn’t reach Mojang’s servers.",
-      hint: "Check your internet connection, then press Play to try again.",
+      hint: "Check your internet connection, then press Try again.",
     };
   }
 
   if (/sha1 mismatch|checksum/.test(msg)) {
     return {
       title: "A downloaded file didn’t check out.",
-      hint: "Press Play again — the launcher will re-download and re-verify it.",
+      hint: "Press Try again: the launcher downloads it again and re-checks it.",
     };
   }
 
@@ -42,7 +42,7 @@ export function toFriendlyError(err: unknown): FriendlyError {
   if (/no managed java|system java|spawn.*enoent|\bjava\b/.test(msg)) {
     return {
       title: "Couldn’t start Java.",
-      hint: "The launcher downloads Java for you; if this keeps happening, restart the app and try again.",
+      hint: "The launcher downloads Java for you. If this keeps happening, restart the app and try again.",
     };
   }
 

@@ -16,6 +16,7 @@ import {
   type Settings,
 } from "../shared/ipc.js";
 import {
+  describeInstalled,
   findUpdates,
   getReleaseNotes,
   installContent,
@@ -36,18 +37,30 @@ app.setName("MC Launch");
 // set under `electron-vite dev` (renderer served over http)
 const devRendererUrl = process.env["ELECTRON_RENDERER_URL"];
 
+// MCL_* test hooks (screenshot, autoplay, forced progress/error) only work unpackaged (`electron .`, dev),
+// so a stray env var on a user's machine can never auto-launch the game or quit a shipped build
+const testHooks = !app.isPackaged;
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
+    // sizes are the page's, not the frame's: the layout is designed for a 920x640 viewport
+    useContentSize: true,
     width: 920,
     height: 640,
+    // below this the play bar's version, name, mods toggle and Play no longer fit on one row
+    minWidth: 860,
+    minHeight: 580,
     show: false,
-    backgroundColor: "#0f1115",
+    // the app background, so the window never flashes a different color before the first paint
+    backgroundColor: "#20180f",
     webPreferences: {
-      // renderer gets no node access; it talks to main only through the preload contextBridge
+      // renderer gets no node access; it talks to main only through the preload contextBridge.
+      // the preload is sandboxed too: it only needs contextBridge + ipcRenderer, and its one
+      // import (src/shared/ipc.ts) is bundled in, so it never require()s anything but electron
       preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
@@ -69,7 +82,7 @@ function createWindow(): BrowserWindow {
     console.log("[main] renderer loaded");
 
     // test hook: MCL_SCREENSHOT=<path> captures the window to a png, then quits
-    const shot = process.env["MCL_SCREENSHOT"];
+    const shot = testHooks ? process.env["MCL_SCREENSHOT"] : undefined;
     if (shot) {
       const delay = Number(process.env["MCL_SCREENSHOT_DELAY"] ?? 2500);
       setTimeout(() => {
@@ -85,17 +98,27 @@ function createWindow(): BrowserWindow {
 
   // test hook: MCL_AUTOPLAY=1 auto-invokes play() through the real ipc path (verify launch without a click)
   const qs: string[] = [];
-  if (process.env["MCL_AUTOPLAY"] === "1") {
-    qs.push("autoplay=1");
-    qs.push(`u=${encodeURIComponent(process.env["MCL_USERNAME"] ?? "Player")}`);
-    qs.push(`v=${encodeURIComponent(process.env["MCL_VERSION"] ?? "")}`);
-  }
-  // MCL_PROGRESS forces the progress line; MCL_ERROR seeds the friendly error mapper (ui tests)
-  if (process.env["MCL_PROGRESS"]) {
-    qs.push(`progress=${encodeURIComponent(process.env["MCL_PROGRESS"])}`);
-  }
-  if (process.env["MCL_ERROR"]) {
-    qs.push(`error=${encodeURIComponent(process.env["MCL_ERROR"])}`);
+  if (testHooks) {
+    const autoplay = process.env["MCL_AUTOPLAY"] === "1";
+    if (autoplay) qs.push("autoplay=1");
+    // MCL_USERNAME / MCL_VERSION also work alone, to pin what screenshots show
+    if (autoplay || process.env["MCL_USERNAME"]) {
+      qs.push(`u=${encodeURIComponent(process.env["MCL_USERNAME"] ?? "Player")}`);
+    }
+    if (autoplay || process.env["MCL_VERSION"]) {
+      qs.push(`v=${encodeURIComponent(process.env["MCL_VERSION"] ?? "")}`);
+    }
+    // MCL_PROGRESS forces the progress line; MCL_ERROR seeds the friendly error mapper (ui tests)
+    if (process.env["MCL_PROGRESS"]) {
+      qs.push(`progress=${encodeURIComponent(process.env["MCL_PROGRESS"])}`);
+    }
+    if (process.env["MCL_ERROR"]) {
+      qs.push(`error=${encodeURIComponent(process.env["MCL_ERROR"])}`);
+    }
+    // MCL_VIEW=addons opens on the Add-ons screen (screenshots of the real app)
+    if (process.env["MCL_VIEW"]) {
+      qs.push(`view=${encodeURIComponent(process.env["MCL_VIEW"])}`);
+    }
   }
   const query = qs.join("&");
 
@@ -165,6 +188,12 @@ function registerIpc(): void {
     IPC.listInstalled,
     (_event, type: ContentType, version: string) =>
       listInstalled(type, version),
+  );
+
+  ipcMain.handle(
+    IPC.describeInstalled,
+    (_event, type: ContentType, version: string) =>
+      describeInstalled(type, version),
   );
 
   ipcMain.handle(

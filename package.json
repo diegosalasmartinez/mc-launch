@@ -1,6 +1,6 @@
 {
   "name": "mc-launch",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "private": true,
   "description": "A vanilla Minecraft launcher that downloads the game and Java for you and gets you playing.",
   "author": "Diego",
@@ -11,17 +11,18 @@
   "type": "module",
   "main": "./out/main/index.cjs",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "install-electron && electron-vite dev",
     "build:app": "electron-vite build",
-    "start": "electron-vite preview",
+    "start": "install-electron && electron-vite preview",
     "dist": "electron-vite build && electron-builder",
     "dist:dir": "electron-vite build && electron-builder --dir",
     "launch": "tsx src/cli/index.ts",
+    "icon": "tsx scripts/build-icon.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
-    "test": "node --import tsx --test src/core/fabricMeta.test.ts"
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "build": {
     "appId": "dev.diegosalas.mclaunch",
@@ -60,18 +61,20 @@
     "yauzl": "^3.2.0"
   },
   "devDependencies": {
-    "@types/node": "^20.14.0",
+    "@fontsource/cascadia-mono": "^5.3.0",
+    "@fontsource/pixelify-sans": "^5.3.0",
+    "@types/node": "^24.19.4",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@types/yauzl": "^2.10.3",
-    "@vitejs/plugin-react": "^4.3.1",
-    "electron": "^31.3.0",
-    "electron-builder": "^24.13.3",
-    "electron-vite": "^2.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vite": "^5.3.4"
+    "vite": "^8.4.1"
   }
 }
