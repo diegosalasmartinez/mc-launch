@@ -19,7 +19,7 @@ import {
   versionsByHash,
   type ConstraintMap,
 } from "./modrinth.js";
-import type { ModrinthVersion } from "../types/modrinth.js";
+import type { ModrinthProject, ModrinthVersion } from "../types/modrinth.js";
 
 const DOWNLOAD_CONCURRENCY = 8;
 
@@ -70,6 +70,14 @@ export interface ModUpdate {
   newFileName: string;
   url: string;
   sha1?: string;
+  /** human version numbers for the UI ("0.116.15"), when Modrinth knows them */
+  oldVersion: string | null;
+  newVersion: string | null;
+}
+
+// a Modrinth version_number reduced to what a person reads: "mc1.21.1-0.6.13-fabric" -> "0.6.13"
+export function displayVersion(versionNumber: string, gameVersion: string): string {
+  return extractSemver(versionNumber, gameVersion) ?? versionNumber;
 }
 
 // Offer each installed file the newest build that keeps the WHOLE set compatible — not just the newest
@@ -94,7 +102,7 @@ export async function detectUpdates(
   const byHash = await versionsByHash(valid.map((v) => v.hash));
   const { dependsOn } = await collectConstraints(dir);
 
-  const found = await mapLimit(valid, DOWNLOAD_CONCURRENCY, async ({ file, hash }) => {
+  const found = await mapLimit(valid, DOWNLOAD_CONCURRENCY, async ({ file, hash }): Promise<ModUpdate | null> => {
     const current = byHash[hash];
     if (!current) return null; // unknown file
     const project = await getProject(current.project_id);
@@ -112,6 +120,8 @@ export async function detectUpdates(
       newFileName: primary.filename,
       url: primary.url,
       ...(primary.hashes.sha1 ? { sha1: primary.hashes.sha1 } : {}),
+      oldVersion: displayVersion(current.version_number, gameVersion),
+      newVersion: displayVersion(target.version_number, gameVersion),
     } satisfies ModUpdate;
   });
   return found.filter((u): u is ModUpdate => u !== null);
@@ -130,6 +140,56 @@ export async function applyUpdate(
   if (update.oldFileName !== update.newFileName) {
     await removeInstalledFile(dir, update.oldFileName);
   }
+}
+
+export interface InstalledFileInfo {
+  fileName: string;
+  title: string | null;
+  iconUrl: string | null;
+  version: string | null;
+}
+
+// Every file in `dir` with its Modrinth project name, icon and version, found by hash, so the UI can show
+// "Sodium 0.6.13" instead of "sodium-fabric-0.6.13+mc1.21.1.jar". Offline or unknown files keep only the name.
+export async function describeInstalledFiles(
+  dir: string,
+  gameVersion: string,
+): Promise<InstalledFileInfo[]> {
+  const files = await listInstalledFiles(dir);
+  const hashed = await mapLimit(files, DOWNLOAD_CONCURRENCY, async (file) => ({
+    file,
+    hash: await sha512OfFile(path.join(dir, file)),
+  }));
+
+  let byHash: Record<string, ModrinthVersion> = {};
+  try {
+    byHash = await versionsByHash(
+      hashed.map((h) => h.hash).filter((h): h is string => h !== null),
+    );
+  } catch {
+    // Modrinth unreachable: fall back to file names
+  }
+
+  const projectIds = [...new Set(Object.values(byHash).map((v) => v.project_id))];
+  const projects = new Map<string, ModrinthProject>();
+  await mapLimit(projectIds, DOWNLOAD_CONCURRENCY, async (id) => {
+    try {
+      projects.set(id, await getProject(id));
+    } catch {
+      // keep the file name for this one
+    }
+  });
+
+  return hashed.map(({ file, hash }) => {
+    const version = hash ? byHash[hash] : undefined;
+    const project = version ? projects.get(version.project_id) : undefined;
+    return {
+      fileName: file,
+      title: project?.title ?? null,
+      iconUrl: project?.icon_url ?? null,
+      version: version ? displayVersion(version.version_number, gameVersion) : null,
+    };
+  });
 }
 
 // The Modrinth project_id of every installed file we can identify (by hash). Lets us tell whether a

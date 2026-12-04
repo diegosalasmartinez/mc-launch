@@ -16,6 +16,7 @@ import {
   type Settings,
 } from "../shared/ipc.js";
 import {
+  describeInstalled,
   findUpdates,
   getReleaseNotes,
   installContent,
@@ -42,10 +43,16 @@ const testHooks = !app.isPackaged;
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
+    // sizes are the page's, not the frame's: the layout is designed for a 920x640 viewport
+    useContentSize: true,
     width: 920,
     height: 640,
+    // below this the play bar's version, name, mods toggle and Play no longer fit on one row
+    minWidth: 860,
+    minHeight: 580,
     show: false,
-    backgroundColor: "#0f1115",
+    // the app background, so the window never flashes a different color before the first paint
+    backgroundColor: "#20180f",
     webPreferences: {
       // renderer gets no node access; it talks to main only through the preload contextBridge.
       // the preload is sandboxed too: it only needs contextBridge + ipcRenderer, and its one
@@ -103,6 +110,10 @@ function createWindow(): BrowserWindow {
     }
     if (process.env["MCL_ERROR"]) {
       qs.push(`error=${encodeURIComponent(process.env["MCL_ERROR"])}`);
+    }
+    // MCL_VIEW=addons opens on the Add-ons screen (screenshots of the real app)
+    if (process.env["MCL_VIEW"]) {
+      qs.push(`view=${encodeURIComponent(process.env["MCL_VIEW"])}`);
     }
   }
   const query = qs.join("&");
@@ -173,6 +184,12 @@ function registerIpc(): void {
     IPC.listInstalled,
     (_event, type: ContentType, version: string) =>
       listInstalled(type, version),
+  );
+
+  ipcMain.handle(
+    IPC.describeInstalled,
+    (_event, type: ContentType, version: string) =>
+      describeInstalled(type, version),
   );
 
   ipcMain.handle(

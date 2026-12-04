@@ -1,3 +1,4 @@
+import { access } from "node:fs/promises";
 import { homedir } from "node:os";
 import { fetchManifest } from "../core/manifest.js";
 import { getReleaseNotes } from "../core/patchNotes.js";
@@ -19,6 +20,7 @@ import {
   RESOURCEPACK_LOADER,
   SHADER_LOADER,
   applyUpdate,
+  describeInstalledFiles,
   detectUpdates,
   installMod,
   installResourcepack,
@@ -38,6 +40,8 @@ import type {
   ContentType,
   ContentUpdate,
   InstallResult,
+  InstalledItem,
+  LaunchStep,
   PlayOptions,
   PlayResult,
   ProgressEvent,
@@ -49,24 +53,44 @@ export type ProgressSink = (event: ProgressEvent) => void;
 
 const DESCRIBE_CONCURRENCY = 6;
 
-const PHASE_COPY: Record<PreparePhase, string> = {
-  manifest: "Getting things ready…",
-  version: "Getting things ready…",
-  assetIndex: "Getting things ready…",
-  client: "Downloading game files…",
-  libraries: "Downloading game files…",
-  natives: "Downloading game files…",
-  assets: "Downloading game files…",
-  fabric: "Setting up Fabric…",
-  java: "Setting up Java…",
-  done: "Almost there…",
+// each prepare phase, as the launch step the UI shows and the line it says
+const PHASE_STEP: Record<PreparePhase, { step: LaunchStep; message: string }> = {
+  manifest: { step: "game", message: "Getting things ready…" },
+  version: { step: "game", message: "Getting things ready…" },
+  assetIndex: { step: "game", message: "Getting things ready…" },
+  client: { step: "game", message: "Downloading the game files…" },
+  libraries: { step: "game", message: "Downloading the game files…" },
+  natives: { step: "game", message: "Downloading the game files…" },
+  assets: { step: "game", message: "Downloading the game files…" },
+  fabric: { step: "mods", message: "Setting up mods…" },
+  java: { step: "java", message: "Setting up Java…" },
+  done: { step: "launch", message: "Starting Minecraft…" },
 };
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export async function listVersions(): Promise<VersionSummary[]> {
   const manifest = await fetchManifest();
-  return manifest.versions
-    .filter((v) => v.type === "release")
-    .map((v) => ({ id: v.id, type: v.type, releaseTime: v.releaseTime }));
+  const paths = new GamePaths();
+  const releases = manifest.versions.filter((v) => v.type === "release");
+  // "installed" = the client jar and its version json are on disk (what Play needs to skip the big download)
+  return Promise.all(
+    releases.map(async (v) => ({
+      id: v.id,
+      type: v.type,
+      releaseTime: v.releaseTime,
+      installed:
+        (await exists(paths.versionJar(v.id))) &&
+        (await exists(paths.versionJson(v.id))),
+    })),
+  );
 }
 
 export { getReleaseNotes };
@@ -169,6 +193,13 @@ export function listInstalled(
   return listInstalledFiles(contentDir(type, version));
 }
 
+export function describeInstalled(
+  type: ContentType,
+  version: string,
+): Promise<InstalledItem[]> {
+  return describeInstalledFiles(contentDir(type, version), version);
+}
+
 export function removeInstalled(
   type: ContentType,
   version: string,
@@ -189,6 +220,8 @@ export async function findUpdates(
   return updates.map((u) => ({
     oldFileName: u.oldFileName,
     newFileName: u.newFileName,
+    oldVersion: u.oldVersion,
+    newVersion: u.newVersion,
   }));
 }
 
@@ -209,14 +242,18 @@ export async function play(
   opts: PlayOptions,
   emit: ProgressSink,
 ): Promise<PlayResult> {
-  emit({ kind: "step", message: "Checking your connection and disk space…" });
+  emit({
+    kind: "step",
+    step: "checks",
+    message: "Checking your connection and disk space…",
+  });
   await checkNetwork();
   await checkDiskSpace(homedir());
 
   const prepared = await prepareVersion(
     opts.version,
     {
-      onStep: (phase) => emit({ kind: "step", message: PHASE_COPY[phase] }),
+      onStep: (phase) => emit({ kind: "step", ...PHASE_STEP[phase] }),
       onAssetProgress: (done, total) => emit({ kind: "assets", done, total }),
       onJavaProgress: (done, total) => emit({ kind: "java", done, total }),
     },

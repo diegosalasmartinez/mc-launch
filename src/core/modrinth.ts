@@ -15,8 +15,18 @@ function arrayParam(values: string[]): string {
   return encodeURIComponent(JSON.stringify(values));
 }
 
-export async function getProject(slug: string): Promise<ModrinthProject> {
-  return getJson<ModrinthProject>(`${API}/project/${encodeURIComponent(slug)}`);
+// Project metadata (title, icon, license) barely changes, and the catalog, the installed list and the
+// update check all ask for the same projects, so keep each one for the session. Failures aren't cached.
+const projectCache = new Map<string, Promise<ModrinthProject>>();
+
+export function getProject(idOrSlug: string): Promise<ModrinthProject> {
+  let pending = projectCache.get(idOrSlug);
+  if (!pending) {
+    pending = getJson<ModrinthProject>(`${API}/project/${encodeURIComponent(idOrSlug)}`);
+    pending.catch(() => projectCache.delete(idOrSlug));
+    projectCache.set(idOrSlug, pending);
+  }
+  return pending;
 }
 
 // the version list comes back newest-first. Prefer the newest stable release over
