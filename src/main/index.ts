@@ -99,9 +99,13 @@ function createWindow(): BrowserWindow {
   // test hook: MCL_AUTOPLAY=1 auto-invokes play() through the real ipc path (verify launch without a click)
   const qs: string[] = [];
   if (testHooks) {
-    if (process.env["MCL_AUTOPLAY"] === "1") {
-      qs.push("autoplay=1");
+    const autoplay = process.env["MCL_AUTOPLAY"] === "1";
+    if (autoplay) qs.push("autoplay=1");
+    // MCL_USERNAME / MCL_VERSION also work alone, to pin what screenshots show
+    if (autoplay || process.env["MCL_USERNAME"]) {
       qs.push(`u=${encodeURIComponent(process.env["MCL_USERNAME"] ?? "Player")}`);
+    }
+    if (autoplay || process.env["MCL_VERSION"]) {
       qs.push(`v=${encodeURIComponent(process.env["MCL_VERSION"] ?? "")}`);
     }
     // MCL_PROGRESS forces the progress line; MCL_ERROR seeds the friendly error mapper (ui tests)
