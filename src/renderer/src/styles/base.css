@@ -1,0 +1,122 @@
+/* Base elements take their type role, so plain markup is already right. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+  color: var(--text);
+  background: var(--bg);
+  overflow: hidden; /* the window never scrolls; panels do */
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-variant-ligatures: none; /* Pixelify's "fi" ligature reads as "A" */
+  color: var(--title);
+  text-shadow: var(--text-shadow);
+}
+
+h1 {
+  font-size: var(--t-h1);
+  line-height: var(--lh-h1);
+}
+
+h2 {
+  font-size: var(--t-h2);
+  line-height: var(--lh-h2);
+}
+
+h3 {
+  font-size: var(--t-h3);
+  line-height: var(--lh-h3);
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--grass-ink);
+}
+
+/* Pixelify draws 2 like 8 and 5 like S: digits inside display type use the reading font. */
+.num {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9em;
+  letter-spacing: 0;
+}
+
+.caption {
+  font-size: var(--t-caption);
+  line-height: var(--lh-caption);
+  color: var(--muted);
+}
+
+.small {
+  font-size: var(--t-small);
+  line-height: var(--lh-small);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--grass-ink);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--grass-lo);
+  color: var(--title);
+}
+
+/* Blocky scrollbars for every scrolling panel */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: var(--well);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--raised);
+  border: 2px solid var(--line);
+  box-shadow: var(--bevel);
+}
+
+/* People who turn motion off get none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

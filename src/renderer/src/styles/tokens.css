@@ -1,0 +1,60 @@
+/*
+ * Design tokens. The decisions behind every value are in .claude/ui-profile.md.
+ * Components use these names, never raw colors or sizes.
+ */
+:root {
+  color-scheme: dark;
+
+  /* ---- Type: Pixelify Sans for display, Cascadia Mono for reading text and every digit ---- */
+  --font-display: "Pixelify Sans", ui-monospace, monospace;
+  --font-body: "Cascadia Mono", ui-monospace, "Consolas", monospace;
+
+  /* 8 roles, one size and line height each (desktop window, 860px and up) */
+  --t-display: 34px;  --lh-display: 1.05;
+  --t-h1: 28px;       --lh-h1: 1.15;
+  --t-h2: 22px;       --lh-h2: 1.2;
+  --t-h3: 18px;       --lh-h3: 1.3;
+  --t-lead: 17px;     --lh-lead: 1.6;
+  --t-body: 16px;     --lh-body: 1.6;
+  --t-small: 14px;    --lh-small: 1.5;
+  --t-caption: 12px;  --lh-caption: 1.4;
+  /* named extra roles */
+  --t-brand: 20px;    /* app name in the top bar */
+  --t-play: 24px;     /* the Play button label */
+
+  /* ---- Surfaces: dirt ---- */
+  --bg: #20180f;        /* window, with the block grid */
+  --bar: #18120b;       /* top bar, play bar, dialogs */
+  --surface: #120e09;   /* content panels */
+  --raised: #2a2016;    /* inputs, cards, secondary buttons */
+  --raised-on: #3a2c1f; /* selected segment */
+  --well: #0a0805;      /* log, progress track */
+  --line: #000;         /* every border: blocks have black outlines */
+  --hi: rgba(255, 240, 210, 0.07); /* bevel highlight */
+  --lo: rgba(0, 0, 0, 0.35);       /* bevel shade */
+  --grid: rgba(0, 0, 0, 0.22);
+
+  /* ---- Text: a hierarchy, never the same color for a heading and its body ---- */
+  --title: #fff7e6;  /* 18.0:1 on surface */
+  --text: #d2c9b4;   /* 11.7:1 */
+  --muted: #aaa08a;  /* 7.4:1 on surface, 7.2:1 on the bars */
+  --log: #b9b19c;
+  --text-shadow: 2px 2px 0 #000;
+
+  /* ---- Grass: Play (the only large filled green control) and positive text ---- */
+  --grass: #5fa83c;
+  --grass-hi: #86cc5a;
+  --grass-lo: #3b7424;
+  --on-grass: #0f2604;  /* 5.5:1 on grass */
+  --grass-ink: #8fd266; /* installed, links, "Mods on": 10.6:1 */
+
+  /* ---- Accents: small text and badges only, so nothing competes with Play ---- */
+  --gold-ink: #ffc457;   /* updates: 12.2:1 */
+  --danger-ink: #f2836b; /* errors, remove: 6.9:1 on danger-bg */
+  --danger-bg: #2a120c;
+
+  /* ---- Shape ---- */
+  --border: 2px solid var(--line);
+  --bevel: inset 2px 2px 0 var(--hi), inset -2px -2px 0 var(--lo);
+  --bevel-grass: inset 3px 3px 0 var(--grass-hi), inset -3px -3px 0 var(--grass-lo);
+}

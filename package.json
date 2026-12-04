@@ -21,7 +21,7 @@
     "dist:dir": "electron-vite build && electron-builder --dir",
     "launch": "tsx src/cli/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
-    "test": "node --import tsx --test src/core/fabricMeta.test.ts"
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "build": {
     "appId": "dev.diegosalas.mclaunch",
@@ -60,6 +60,8 @@
     "yauzl": "^3.2.0"
   },
   "devDependencies": {
+    "@fontsource/cascadia-mono": "^5.3.0",
+    "@fontsource/pixelify-sans": "^5.3.0",
     "@types/node": "^24.19.4",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",

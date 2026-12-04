@@ -1,0 +1,613 @@
+/* App layout and screens. */
+
+.app {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg);
+  /* the block grid behind everything */
+  background-image:
+    linear-gradient(var(--grid) 2px, transparent 2px),
+    linear-gradient(90deg, var(--grid) 2px, transparent 2px);
+  background-size: 32px 32px;
+}
+
+/* ---- Top bar ---------------------------------------------------------- */
+
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 52px;
+  padding: 0 16px;
+  background: var(--bar);
+  border-bottom: var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--t-brand);
+  color: var(--title);
+  text-shadow: var(--text-shadow);
+}
+
+.brand svg {
+  width: 28px;
+  height: 28px;
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+  align-self: stretch;
+}
+
+.nav button {
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  margin-bottom: -2px;
+  background: none;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--t-h3);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.nav button:hover {
+  color: var(--text);
+}
+
+.nav button[aria-current="page"] {
+  color: var(--title);
+  border-bottom-color: var(--grass);
+}
+
+.help {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: var(--t-small);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.help:hover {
+  color: var(--text);
+}
+
+.help__q {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: var(--raised);
+  border: var(--border);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--t-caption);
+  color: var(--title);
+}
+
+/* ---- Main area -------------------------------------------------------- */
+
+.main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  padding: 16px;
+}
+
+.main > .panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.empty {
+  padding: 20px 22px;
+  color: var(--muted);
+}
+
+/* ---- Play: patch notes ---- */
+
+.notes {
+  overflow-y: auto;
+  padding: 20px 22px;
+}
+
+.notes__grid {
+  display: grid;
+  grid-template-columns: 1fr minmax(220px, 300px);
+  gap: 24px;
+  align-items: start;
+}
+
+.notes__date {
+  margin: 6px 0 14px;
+}
+
+.notes__hero {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: var(--border);
+  position: sticky;
+  top: 0;
+}
+
+/* Mojang's article html, kept readable and on the type scale */
+.notes__body {
+  user-select: text;
+}
+
+.notes__body p {
+  margin: 0 0 12px;
+}
+
+.notes__body :is(h1, h2, h3, h4, h5) {
+  margin: 18px 0 6px;
+  font-size: var(--t-h3);
+  line-height: var(--lh-h3);
+}
+
+.notes__body :is(ul, ol) {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.notes__body li {
+  margin: 4px 0;
+}
+
+.notes__body img {
+  max-width: 100%;
+  height: auto;
+  border: var(--border);
+}
+
+.notes__body code {
+  padding: 1px 5px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  font-size: var(--t-small);
+}
+
+/* ---- Play: preparing ---- */
+
+.prep {
+  overflow-y: auto;
+  padding: 24px 28px;
+}
+
+.prep__sub {
+  margin: 6px 0 20px;
+  color: var(--muted);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  column-gap: 14px;
+  align-items: center;
+  color: var(--muted);
+}
+
+.step__mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: var(--border);
+  background: var(--raised);
+  color: var(--grass-ink);
+}
+
+.step--done {
+  color: var(--text);
+}
+
+.step--now {
+  color: var(--title);
+}
+
+.step--now .step__mark {
+  background: var(--grass);
+  box-shadow: inset 2px 2px 0 var(--grass-hi), inset -2px -2px 0 var(--grass-lo);
+}
+
+.step__count {
+  font-size: var(--t-small);
+  color: var(--text);
+}
+
+.step .meter {
+  grid-column: 2 / 4;
+  margin-top: 8px;
+}
+
+/* ---- Play: running / closed ---- */
+
+.run {
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px;
+}
+
+.run__who {
+  margin: 8px 0 2px;
+  font-size: var(--t-lead);
+  line-height: var(--lh-lead);
+  color: var(--text);
+}
+
+.run__hint {
+  margin-bottom: 12px;
+  color: var(--muted);
+}
+
+.run__logbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.log {
+  flex: 1;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  overflow: auto;
+  background: var(--well);
+  border: var(--border);
+  font-family: var(--font-body);
+  font-size: var(--t-caption);
+  line-height: 1.5;
+  color: var(--log);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* ---- Add-ons ---- */
+
+.addons {
+  overflow-y: auto;
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.addons__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.addons__folder {
+  margin-left: auto;
+}
+
+.addons__hint {
+  margin-top: -4px;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.section-head__count {
+  margin-left: 6px;
+  font-family: var(--font-body);
+  font-size: var(--t-small);
+  font-weight: 400;
+  color: var(--muted);
+  text-shadow: none;
+}
+
+.installed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--border);
+}
+
+.installed li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  padding: 6px 10px;
+  background: var(--raised);
+}
+
+.installed li + li {
+  border-top: var(--border);
+}
+
+.installed__icon {
+  width: 32px;
+  height: 32px;
+  border: var(--border);
+  background: var(--well);
+  image-rendering: pixelated;
+  object-fit: cover;
+}
+
+.installed__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-small);
+  color: var(--title);
+}
+
+.installed__version {
+  font-size: var(--t-small);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.installed__version b {
+  font-weight: 400;
+  color: var(--gold-ink);
+}
+
+.installed__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: 12px;
+  min-height: 120px;
+  padding: 12px;
+  background: var(--raised);
+  border: var(--border);
+  box-shadow: inset 2px 2px 0 var(--hi);
+}
+
+.card__icon {
+  grid-row: 1 / 3;
+  width: 48px;
+  height: 48px;
+  border: var(--border);
+  background: var(--well);
+  image-rendering: pixelated;
+  object-fit: cover;
+}
+
+.card__blurb {
+  margin: 2px 0 8px;
+  font-size: var(--t-small);
+  line-height: var(--lh-small);
+  color: var(--text);
+}
+
+.card__actions {
+  grid-column: 1 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card__error {
+  grid-column: 1 / 3;
+  margin-bottom: 8px;
+  font-size: var(--t-small);
+  color: var(--danger-ink);
+}
+
+.card--more {
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface);
+}
+
+.card--more .card__blurb {
+  color: var(--muted);
+}
+
+/* keeps the two columns even when the picks plus this card would leave one hanging */
+.card--wide {
+  grid-column: 1 / -1;
+  min-height: 0;
+}
+
+/* ---- Play bar --------------------------------------------------------- */
+
+.playbar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  column-gap: 14px;
+  row-gap: 10px;
+  align-items: end;
+  padding: 14px 16px 12px;
+  background: var(--bar);
+  border-top: var(--border);
+}
+
+.playbar .banner {
+  grid-column: 1 / -1;
+}
+
+.playbar__version {
+  width: 180px;
+}
+
+.playbar__name {
+  width: 180px;
+}
+
+.play {
+  grid-column: 4;
+  width: 180px;
+  height: 60px;
+  border: var(--border);
+  background: var(--grass);
+  color: var(--on-grass);
+  box-shadow: var(--bevel-grass);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--t-play);
+  font-variant-ligatures: none;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+
+.play:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.play:active:not(:disabled) {
+  box-shadow: inset -3px -3px 0 var(--grass-hi), inset 3px 3px 0 var(--grass-lo);
+}
+
+.play:disabled {
+  filter: saturate(0.45) brightness(0.8);
+  cursor: default;
+}
+
+.play--long {
+  font-size: var(--t-brand);
+}
+
+.status {
+  grid-column: 1 / -1;
+  min-height: 21px;
+  font-size: var(--t-small);
+  line-height: var(--lh-small);
+  color: var(--muted);
+}
+
+.status strong {
+  font-weight: 600;
+  color: var(--title);
+}
+
+.status--invalid strong {
+  color: var(--danger-ink);
+}
+
+/* ---- Welcome dialog --------------------------------------------------- */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(8, 6, 3, 0.78);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 560px;
+  padding: 26px 28px 24px;
+  background: var(--bar);
+  border: var(--border);
+  box-shadow: inset 2px 2px 0 var(--hi), 0 8px 0 rgba(0, 0, 0, 0.45);
+}
+
+.dialog__title {
+  margin-bottom: 10px;
+  font-size: var(--t-display);
+  line-height: var(--lh-display);
+}
+
+.dialog__lead {
+  margin-bottom: 20px;
+  font-size: var(--t-small);
+  line-height: var(--lh-small);
+  color: var(--text);
+}
+
+.wsteps {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wsteps li {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 14px;
+}
+
+.wsteps__n {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--raised);
+  border: var(--border);
+  box-shadow: inset 2px 2px 0 var(--hi);
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: var(--title);
+}
+
+.wsteps h3 {
+  text-shadow: none;
+}
+
+.wsteps p {
+  margin-top: 2px;
+  font-size: var(--t-small);
+  line-height: var(--lh-small);
+  color: var(--text);
+}
+
+.dialog__note {
+  margin-bottom: 20px;
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+}
